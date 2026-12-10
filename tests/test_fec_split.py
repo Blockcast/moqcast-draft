@@ -12,6 +12,8 @@ import re
 import unittest
 from pathlib import Path
 
+from drafttext import fences
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # anchor -> (file, KEY); KEY is the token prefix the drafts were written with
@@ -258,11 +260,11 @@ class SplitContracts(unittest.TestCase):
 
     def test_json_examples_parse(self):
         for key, text in self.text.items():
-            for m in re.finditer(r"^~~~ json\n(.*?)^~~~$", text, re.S | re.M):
-                source = m.group(1).strip()
+            for line, raw in fences(text, "json"):
+                source = raw.strip()
                 if source.startswith(('"fec":', '"auth":')):
                     continue
-                with self.subTest(draft=key, at=text[: m.start()].count("\n") + 1):
+                with self.subTest(draft=key, at=line):
                     json.loads(source)
 
     def test_scheme_bounds_live_in_the_block_codes_draft(self):
@@ -354,10 +356,12 @@ class SplitContracts(unittest.TestCase):
         for key, text in self.text.items():
             if key in AS_POSTED:
                 continue
-            for m in re.finditer(r"^~~~ json\n(\{.*?)^~~~$", text, re.S | re.M):
-                document = json.loads(m.group(1))
+            for line, raw in fences(text, "json"):
+                if not raw.lstrip().startswith("{"):
+                    continue
+                document = json.loads(raw)
                 if "tracks" in document:
-                    with self.subTest(draft=key, at=text[: m.start()].count("\n") + 1):
+                    with self.subTest(draft=key, at=line):
                         self.assertEqual(document.get("version"), "draft-02")
 
     def test_fec_source_info_is_requested_as_0x85_and_0x11_is_retired(self):

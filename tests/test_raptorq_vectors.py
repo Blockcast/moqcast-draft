@@ -7,9 +7,10 @@ and the repair symbols at RS_ID 0.. are compared at ESI = SSB_length + RS_ID, an
 with a `received` set is decoded from exactly that set.
 """
 import json
-import re
 import unittest
 from pathlib import Path
+
+from drafttext import fences
 
 try:
     import raptorq
@@ -27,7 +28,7 @@ def vectors():
         if HEADING not in text:
             continue
         appendix = text.split(HEADING, 1)[1]
-        for raw in re.findall(r"^~~~ json\n(.*?)^~~~$", appendix, re.S | re.M):
+        for _, raw in fences(appendix, "json"):
             vector = json.loads(raw)
             if str(vector.get("vector", "")).startswith("raptorq"):
                 found.append((path.name, vector))
