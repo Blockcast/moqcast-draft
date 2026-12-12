@@ -9,9 +9,10 @@ r_j[u] = sum over i of A[i][j] * s_i[u].  No third-party packages.
 from __future__ import annotations
 
 import json
-import re
 import unittest
 from pathlib import Path
+
+from drafttext import fences
 
 ROOT = Path(__file__).resolve().parents[1]
 VECTORS_HEADING = "# Reed-Solomon Test Vectors"
@@ -100,7 +101,7 @@ def appendix_vectors(draft: Path) -> dict[str, dict]:
     start = text.index(VECTORS_HEADING)
     appendix = text[start : text.index("\n# ", start + 1)]
     found = {}
-    for raw in re.findall(r"^~~~ json\n(.*?)^~~~$", appendix, re.S | re.M):
+    for _, raw in fences(appendix, "json"):
         vector = json.loads(raw)
         found[vector["vector"]] = vector
     return found
@@ -206,7 +207,7 @@ class ReedSolomonVectors(unittest.TestCase):
         seen = 0
         for path in sorted(ROOT.glob("draft-ramadan-moq-*.md")):
             text = path.read_text(encoding="utf-8")
-            for raw in re.findall(r"^~~~ json\n(.*?)^~~~$", text, re.S | re.M):
+            for _, raw in fences(text, "json"):
                 try:
                     catalog = json.loads(raw)
                 except json.JSONDecodeError:

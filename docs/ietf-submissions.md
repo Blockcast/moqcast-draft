@@ -40,19 +40,25 @@ zero nits for all three XML files in submission mode. Datatracker also passed al
 three drafts; its older idnits 2.17.1 reported one non-ASCII warning for MMT,
 with zero errors or flaws.
 
-To regenerate and validate a future revision, update the source document name
-and explicit date, then run from the repository root with mmark, xml2rfc,
-xmllint, idnits, and pytest installed:
+To regenerate and validate a future revision, update each changed draft's
+document name and explicit date, then run from the repository root with mmark
+2.2.48, xml2rfc, xmllint, idnits, and pytest installed, plus the two Python
+packages that some tests need (`python3 -m pip install raptorq==2.0.2
+cryptography`). Another mmark version rewrites every XML file, so the script
+stops unless `mmark` is 2.2.48. `-rs` lists every skipped test, so a missing
+package cannot pass silently:
 
 ```sh
 set -eu
-for stem in draft-ramadan-moq-mmt-00 draft-ramadan-moq-multicast-00 draft-ramadan-moq-fec-00; do
-  mmark "$stem.md" > "$stem.xml"
+mmark -version | grep -qx 2.2.48 || { echo "need mmark 2.2.48" >&2; exit 1; }
+for md in draft-*.md; do
+  stem=${md%.md}
+  mmark "$md" > "$stem.xml"
   xmllint --noout --nonet "$stem.xml"
   xml2rfc --v3 --text --no-dtd "$stem.xml"
   idnits -m submission --no-progress --no-color -o simple "$stem.xml"
 done
-python3 -m pytest -q tests/test_moqcast_contracts.py
+python3 -m pytest -q -rs tests
 ```
 
 Inspect the idnits output as well as its exit status. Upload the XML through

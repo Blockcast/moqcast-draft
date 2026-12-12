@@ -17,6 +17,8 @@ import unittest
 from fractions import Fraction
 from pathlib import Path
 
+from drafttext import fences
+
 
 def draft_root() -> Path:
     parser = argparse.ArgumentParser(add_help=False)
@@ -27,26 +29,6 @@ def draft_root() -> Path:
 
 
 ROOT = draft_root()
-
-
-def fences(text: str, language: str | None = None):
-    lines = text.splitlines()
-    i = 0
-    while i < len(lines):
-        opener = lines[i]
-        if language is None and not re.fullmatch(r"\s*~~~(\s+\w+)?\s*", opener):
-            i += 1
-            continue
-        if language is not None and not re.fullmatch(rf"\s*~~~\s+{language}\s*", opener):
-            i += 1
-            continue
-        end = i + 1
-        while end < len(lines) and lines[end].strip() != "~~~":
-            end += 1
-        if end == len(lines):
-            raise AssertionError(f"unterminated fence at line {i + 1}")
-        yield i + 1, "\n".join(lines[i + 1 : end])
-        i = end + 1  # resume after the closer, which is not an opener
 
 
 def catalogs():
@@ -897,7 +879,9 @@ class PublishedExamples(unittest.TestCase):
         for media, capacity, packets in rows:
             media, capacity, packets = (int(n.replace(",", "")) for n in (media, capacity, packets))
             self.assertEqual(packets, (media + capacity - 1) // capacity)
-        for k, capacity, total in re.findall(r"= (\d+) x (\d+) = ([\d,]+)` bytes", budget):
+        totals = re.findall(r"= (\d+) x (\d+) = ([\d,]+)` bytes", budget)
+        self.assertEqual(len(totals), 2)
+        for k, capacity, total in totals:
             self.assertEqual(int(total.replace(",", "")), int(k) * int(capacity))
 
     def decode_order_vector(self, text: str):
