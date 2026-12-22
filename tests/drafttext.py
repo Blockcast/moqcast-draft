@@ -6,14 +6,11 @@ import re
 
 
 def fences(text: str, language: str | None = None):
+    opener = r"\s*~~~(\s+\w+)?\s*" if language is None else rf"\s*~~~\s+{language}\s*"
     lines = text.splitlines()
     i = 0
     while i < len(lines):
-        opener = lines[i]
-        if language is None and not re.fullmatch(r"\s*~~~(\s+\w+)?\s*", opener):
-            i += 1
-            continue
-        if language is not None and not re.fullmatch(rf"\s*~~~\s+{language}\s*", opener):
+        if not re.fullmatch(opener, lines[i]):
             i += 1
             continue
         end = i + 1

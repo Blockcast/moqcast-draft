@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Contracts for the split of draft-ramadan-moq-fec-01 into a core and companion drafts.
-
-Each check runs over the drafts of the split that are present in the repository, so the
-checks hold while the drafts land one pull request at a time.
-"""
+"""Contracts for the split of draft-ramadan-moq-fec-01 into a core and companion drafts."""
 
 from __future__ import annotations
 
@@ -69,6 +65,7 @@ TRANSPORT_23 = {
     "10.7": "Immutable Properties", "10.8": "Prior Group ID Gap", "11.1.1": "Object Status",
     "11.2": "Datagrams", "11.2.1": "Object Datagram", "11.3.1": "Subgroup Header",
     "11.3.2": "Closing Subgroup Streams", "11.4.1.1": "Flags", "12.4": "Publish Done Codes",
+    "16.8": "Properties",
 }
 MSF_02 = {
     "4.1": "LOC packaging", "4.1.1": "LOC to MOQT Stream mapping", "4.2": "Time-alignment", "4.3": "Packaging for multi-variant track switching",
@@ -79,24 +76,20 @@ MSF_02 = {
     "6.1": "Group numbering", "6.2": "Object Numbering", "6.3": "Multi-Variant Fast Track Switching", "6.3.2": "Calculating Valid Switch Points",
 }
 # the parameter, message or field that a section defines; the drafts name it just before they cite the section
+# (the names for transport come from its titles, so that a renumbering changes one table only)
 NAMED_BEFORE = {
-    "transport": {"9.12": "TRACK_STATUS", "9.19.4": "OBJECT_DELIVERY_TIMEOUT", "9.19.7": "SUBSCRIBER_PRIORITY",
-                  "9.19.9": "LOCATION_FILTER", "9.19.11": "OBJECTID_FILTER", "9.19.15": "FILL_PARAMETERS",
-                  "9.19.17": "LARGEST_OBJECT", "9.19.18": "PAUSED", "9.19.19": "NEW_GROUP_REQUEST"},
+    "transport": {number: title.removesuffix(" Parameter").replace(" ", "_") for number, title in TRANSPORT_23.items()
+                  if title.endswith(" Parameter") or title == "TRACK_STATUS"},
     "msf": {"4.1.1": "stream mapping", "5.1.1": "version", "5.2.2": "namespace", "5.2.4": "packaging", "5.2.8": "isLive", "5.2.13": "altGroup", "5.2.14": "initRef",
             "5.2.15": "depends", "5.2.19": "codec", "5.2.22": "timescale", "5.2.23": "bitrate",
             "5.2.46": "keyframeSpacing"},
 }
-CITED = re.compile(r"\[@[!?]I-D\.ietf-moq-(transport|msf)\],? Sections? (\d+(?:\.\d+)*(?:(?:, (?:and )?| and )\d+(?:\.\d+)*)*)")
+CITED = re.compile(r"\[@[!?]I-D\.ietf-moq-(transport|msf)\],? \(?Sections? (\d+(?:\.\d+)*(?:(?:, (?:and )?| and )\d+(?:\.\d+)*)*)")
 # names that draft-ietf-moq-transport-23 does not have: it renamed the first, replaced the second by PAUSED
 # with the opposite values, and has no message of the third name
 GONE_FROM_TRANSPORT = re.compile(r"\b(KEY_VALUE_FORMATTING_ERROR|FORWARD|UNSUBSCRIBE)\b")
 KEYWORDS = re.compile(r"\b(MUST NOT|MUST|REQUIRED|SHALL NOT|SHALL|SHOULD NOT|SHOULD|NOT RECOMMENDED|RECOMMENDED|MAY|OPTIONAL)\b")
 IPR = re.compile(r"(?i)\bpatent|\bIPR\b|intellectual property|licen[cs]e|royalt")
-
-
-def present() -> dict[str, Path]:
-    return {key: ROOT / name for name, key in SET.values() if (ROOT / name).exists()}
 
 
 def body(text: str) -> str:
@@ -179,10 +172,7 @@ def sections(text: str):
 class SplitContracts(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.drafts = present()
-        if not cls.drafts:
-            raise unittest.SkipTest("no draft of the split is present")
-        cls.text = {key: path.read_text(encoding="utf-8") for key, path in cls.drafts.items()}
+        cls.text = {key: (ROOT / name).read_text(encoding="utf-8") for name, key in SET.values()}
 
     def test_front_matter_matches_the_decided_set(self):
         for key, text in self.text.items():
@@ -221,15 +211,12 @@ class SplitContracts(unittest.TestCase):
                 if anchor not in SET:
                     continue
                 target_key = SET[anchor][1]
-                if target_key not in self.text:
-                    continue  # the target draft is not in the repository yet
                 numbers = headings(self.text[target_key])["__numbers__"]
                 with self.subTest(draft=key, anchor=anchor, pointer=f"{kind} {number}"):
                     self.assertIn(number, numbers, f"{key} cites {anchor} {kind} {number}, which does not exist")
                     self.assertEqual(kind == "Appendix", number.isalpha())
                     checked += 1
-        if len(self.text) > 1:  # the core alone has nothing of the split to point into
-            self.assertGreater(checked, 0)
+        self.assertGreater(checked, 0)
 
     def test_reference_blocks_match_the_citations(self):
         for key, text in self.text.items():
@@ -268,21 +255,17 @@ class SplitContracts(unittest.TestCase):
                     json.loads(source)
 
     def test_scheme_bounds_live_in_the_block_codes_draft(self):
-        if "BLOCK" in self.text:
-            block = self.text["BLOCK"]
-            self.assertIn("255", block)
-            self.assertIn("56403", block)
-            self.assertRegex(block, r"multiple of 8")
-            self.assertRegex(block, r'(?s)# IANA Considerations.*"reed-solomon".*"raptorq"')
-        if "CORE" in self.text:
-            core = self.text["CORE"]
-            self.assertNotRegex(core, r'\| *"none" *\|', "the core registers no scheme")
-            for constant in ("2^24 - 1", "2^62", "13 + T"):
-                self.assertIn(constant, core)
-        if "CATALOG" in self.text:
-            self.assertIn("[@!MOQ-FEC-BLOCK]", self.text["CATALOG"], "the binding cites the block-codes draft for scheme bounds")
-        if "MMT" in self.text:
-            self.assertRegex(self.text["MMT"], r"12 \+ 13 \+ T|25 \+ T")
+        block = self.text["BLOCK"]
+        self.assertIn("255", block)
+        self.assertIn("56403", block)
+        self.assertRegex(block, r"multiple of 8")
+        self.assertRegex(block, r'(?s)# IANA Considerations.*"reed-solomon".*"raptorq"')
+        core = self.text["CORE"]
+        self.assertNotRegex(core, r'\| *"none" *\|', "the core registers no scheme")
+        for constant in ("2^24 - 1", "2^62", "13 + T"):
+            self.assertIn(constant, core)
+        self.assertIn("[@!MOQ-FEC-BLOCK]", self.text["CATALOG"], "the binding cites the block-codes draft for scheme bounds")
+        self.assertRegex(self.text["MMT"], r"12 \+ 13 \+ T|25 \+ T")
 
     def test_cited_sections_are_those_of_the_latest_posted_revisions(self):
         tables = {"transport": TRANSPORT_23, "msf": MSF_02}
@@ -299,59 +282,52 @@ class SplitContracts(unittest.TestCase):
                             before = text[max(0, m.start() - 200) : m.start()].lower()
                             self.assertIn(name.lower(), before, f"{key} cites {draft} Section {number} ({tables[draft][number]}) without naming {name}")
                         checked += 1
-        if "MMT" in self.text and "MULTICAST" in self.text:
-            self.assertGreater(checked, 100)
+        self.assertGreater(checked, 100)
 
     def test_names_and_rules_are_those_of_the_latest_posted_revisions(self):
         for key, text in self.text.items():
             with self.subTest(draft=key):
                 self.assertEqual(GONE_FROM_TRANSPORT.findall(without_change_log(text)), [])
-        if "CORE" in self.text:
-            core = flat(self.text["CORE"])
-            self.assertIn("MUST close the session with MALFORMED_KEY_VALUE", core)
-            # transport-23 Section 8.4: more instances of a supported Property than allowed make the track malformed
-            self.assertIn("carries more than one, a receiver that implements this document MUST also treat the track as malformed", core)
-            self.assertIn("The count is over both lists because [@!I-D.ietf-moq-transport] Section 10.7", core)
-            self.assertIn('"MOQ Properties" registry of [@!I-D.ietf-moq-transport] (Section 16.8 of that document)', core)
-            # the same transport-23 Section 8.4 rule for FEC Delivery Info (Section 5.7)
-            self.assertIn("When an object it receives carries more than one, a receiver that implements this Property MUST also treat the track as malformed", core)
-            # Section 14.4: SUBSCRIBE_TRACKS is a request for every repair track under its prefix
-            self.assertIn("a repair or symbol track that a receiver did not request, by a SUBSCRIBE or FETCH for that track or a SUBSCRIBE_TRACKS whose namespace prefix covers it", core)
-        if "CATALOG" in self.text:
-            # enhancementRepair is not defined, and the receiver fails closed under rule 4 rather than rejecting the catalog
-            self.assertIn("a catalog that carries it violates rule 4 of (#validation), for which the receiver fails closed", flat(self.text["CATALOG"]))
-        if "MULTICAST" in self.text:
-            multicast = flat(self.text["MULTICAST"])
-            # transport-23 Section 3.1.1: PAUSED set to 1 pauses, PAUSED set to 0 resumes
-            self.assertIn("To pause a subscription, the receiver sends a REQUEST_UPDATE with the PAUSED parameter set to 1", multicast)
-            self.assertIn("resumes a paused subscription with a REQUEST_UPDATE that sets PAUSED to 0", multicast)
-            # a replacement key never reuses a kid, so a pinned epoch floor cannot block it
-            self.assertIn("The key that replaces a compromised one MUST carry a `kid` that no earlier key of the catalog has carried", multicast)
-            self.assertIn("This document defines no authorization of receivers on the multicast path.", multicast)
-        if "MMT" in self.text:
-            mmt = flat(self.text["MMT"])
-            # msf-02 Section 6 leaves the stream mapping to the packaging; msf-01 put each object on a new stream
-            self.assertNotIn("maps each object to a new stream", mmt)
-            self.assertIn("Section 6 leaves the mapping of objects to streams to the packaging of each track", mmt)
-            # msf-02 Sections 4.3, 5.2.46 and 6.3 are new; a switching set with an intra-only track follows them
-            self.assertNotIn("does not carry the `keyframeSpacing` field", mmt)
-            self.assertIn("its publisher MUST follow [@!I-D.ietf-moq-msf] Section 4.3", mmt)
-            self.assertIn("Every track MUST carry `keyframeSpacing`", mmt)
-            self.assertIn("so that the first Group of every track is Group 0", mmt)
-            self.assertIn("A publisher MUST NOT leave a numeric gap, whether after a restart", mmt)
-            self.assertIn("is called a mixed-interval switching set in this document", mmt)
-            self.assertIn("An mmtp track that is not in a mixed-interval switching set MUST NOT carry `keyframeSpacing`", mmt)
-            self.assertIn("is valid when `(g * S + N) / T` is an integer", mmt)
-        if "CATALOG" in self.text:
-            catalog = flat(self.text["CATALOG"])
-            # msf-02 Section 5.2.15 no longer says in which namespace a dependency is resolved
-            self.assertNotIn("does for `depends`", catalog)
-            self.assertIn("as a string entry of `depends` does ([@!I-D.ietf-moq-msf] Section 5.2.15), and a receiver resolves each in the source track's Track Namespace", catalog)
-        if "CORE" in self.text:
-            # msf-02 Section 4.1.1: by default the objects of a Group share one Subgroup, so an example that loses
-            # two objects of a Group to a delivery timeout and receives the rest declares the "object" mapping
-            self.assertIn('"packagingMetadata": "streamMapping=object"', self.text["CORE"])
-            self.assertIn('The track declares the "object" stream mapping ([@?I-D.ietf-moq-msf] Section 4.1.1)', self.text["CORE"])
+        core = flat(self.text["CORE"])
+        self.assertIn("MUST close the session with MALFORMED_KEY_VALUE", core)
+        # transport-23 Section 8.4: more instances of a supported Property than allowed make the track malformed
+        self.assertIn("carries more than one, a receiver that implements this document MUST also treat the track as malformed", core)
+        self.assertIn("The count is over both lists because [@!I-D.ietf-moq-transport] Section 10.7", core)
+        self.assertIn('"MOQ Properties" registry of [@!I-D.ietf-moq-transport] (Section 16.8 of that document)', core)
+        # the same transport-23 Section 8.4 rule for FEC Delivery Info (Section 5.7)
+        self.assertIn("When an object it receives carries more than one, a receiver that implements this Property MUST also treat the track as malformed", core)
+        # Section 14.4: SUBSCRIBE_TRACKS is a request for every repair track under its prefix
+        self.assertIn("a repair or symbol track that a receiver did not request, by a SUBSCRIBE or FETCH for that track or a SUBSCRIBE_TRACKS whose namespace prefix covers it", core)
+        # enhancementRepair is not defined, and the receiver fails closed under rule 4 rather than rejecting the catalog
+        self.assertIn("a catalog that carries it violates rule 4 of (#validation), for which the receiver fails closed", flat(self.text["CATALOG"]))
+        multicast = flat(self.text["MULTICAST"])
+        # transport-23 Section 3.1.1: PAUSED set to 1 pauses, PAUSED set to 0 resumes
+        self.assertIn("To pause a subscription, the receiver sends a REQUEST_UPDATE with the PAUSED parameter set to 1", multicast)
+        self.assertIn("resumes a paused subscription with a REQUEST_UPDATE that sets PAUSED to 0", multicast)
+        # a replacement key never reuses a kid, so a pinned epoch floor cannot block it
+        self.assertIn("The key that replaces a compromised one MUST carry a `kid` that no earlier key of the catalog has carried", multicast)
+        self.assertIn("This document defines no authorization of receivers on the multicast path.", multicast)
+        mmt = flat(self.text["MMT"])
+        # msf-02 Section 6 leaves the stream mapping to the packaging; msf-01 put each object on a new stream
+        self.assertNotIn("maps each object to a new stream", mmt)
+        self.assertIn("Section 6 leaves the mapping of objects to streams to the packaging of each track", mmt)
+        # msf-02 Sections 4.3, 5.2.46 and 6.3 are new; a switching set with an intra-only track follows them
+        self.assertNotIn("does not carry the `keyframeSpacing` field", mmt)
+        self.assertIn("its publisher MUST follow [@!I-D.ietf-moq-msf] Section 4.3", mmt)
+        self.assertIn("Every track MUST carry `keyframeSpacing`", mmt)
+        self.assertIn("so that the first Group of every track is Group 0", mmt)
+        self.assertIn("A publisher MUST NOT leave a numeric gap, whether after a restart", mmt)
+        self.assertIn("is called a mixed-interval switching set in this document", mmt)
+        self.assertIn("An mmtp track that is not in a mixed-interval switching set MUST NOT carry `keyframeSpacing`", mmt)
+        self.assertIn("is valid when `(g * S + N) / T` is an integer", mmt)
+        catalog = flat(self.text["CATALOG"])
+        # msf-02 Section 5.2.15 no longer says in which namespace a dependency is resolved
+        self.assertNotIn("does for `depends`", catalog)
+        self.assertIn("as a string entry of `depends` does ([@!I-D.ietf-moq-msf] Section 5.2.15), and a receiver resolves each in the source track's Track Namespace", catalog)
+        # msf-02 Section 4.1.1: by default the objects of a Group share one Subgroup, so an example that loses
+        # two objects of a Group to a delivery timeout and receives the rest declares the "object" mapping
+        self.assertIn('"packagingMetadata": "streamMapping=object"', self.text["CORE"])
+        self.assertIn('The track declares the "object" stream mapping ([@?I-D.ietf-moq-msf] Section 4.1.1)', self.text["CORE"])
         # msf-02 Section 5.1.1: the root `version` is a String, and "draft-02" names that revision
         for key, text in self.text.items():
             if key in AS_POSTED:
@@ -365,8 +341,6 @@ class SplitContracts(unittest.TestCase):
                         self.assertEqual(document.get("version"), "draft-02")
 
     def test_fec_source_info_is_requested_as_0x85_and_0x11_is_retired(self):
-        if "CORE" not in self.text:
-            self.skipTest("the core draft is not present")
         core = self.text["CORE"]
         rows = re.findall(r"^\| (\S+) \| (FEC_[A-Z_]+) \| Object \|", core, re.M)
         self.assertEqual(rows, [("0x85", "FEC_SOURCE_INFO"), ("TBD1", "FEC_UNIT_START"), ("TBD2", "FEC_DELIVERY_INFO")])

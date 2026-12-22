@@ -80,7 +80,7 @@ class PublishedExamples(unittest.TestCase):
             self.assertIn("operator provisioning system", text)
 
     def test_multicast_receivers_react_to_ce_marks(self):
-        # Section 5.1 (CEO D18 A, 2026-11-01): a flow sent ECN-capable needs a congestion
+        # Section 5.1 (author ruling 2026-11-01): a flow sent ECN-capable needs a congestion
         # reaction to CE (RFC 3168 s5); in multicast that reaction is the receiver's (RFC 8085 s4.1),
         # departing from the sender feedback of RFC 8085 s3.1.7.
         markdown = (ROOT / "draft-ramadan-moq-multicast-03.md").read_text(encoding="utf-8")
@@ -136,7 +136,7 @@ class PublishedExamples(unittest.TestCase):
             self.assertNotIn("it means the base instance's value", text)
 
     def test_keyframe_overlay_members_include_the_governing_metadata(self):
-        # MMT -02 Section 7.4.2, change after the -02 posting (BLO-52085): the overlay's members are
+        # MMT -02 Section 7.4.2, change after the -02 posting: the overlay's members are
         # the fragments of each keyframe MFU it covers, the FT=0 of an MPU whose first sample is one
         # and the FT=1 of a movie fragment that contains one; on a track under an overlay RAP_flag,
         # membership and the 0x8B01 extension coincide.  FEC multicast -01 Section 6.6 follows.
@@ -659,7 +659,7 @@ class PublishedExamples(unittest.TestCase):
             records.append(body + signature)
         self.assertEqual(records[0], records[1])
 
-    @unittest.skip("the libmmt in-band JSON is not published yet: BLO-49771 (libmmt re-cut), blocked on BLO-50124")
+    @unittest.skip("the libmmt in-band JSON is not published yet: it waits for the libmmt re-cut")
     def test_appendix_a_record_equals_published_libmmt_json(self):
         """Compare the recomputed Appendix A record with the matching case of the published libmmt JSON, pinned by its SHA-256."""
 
