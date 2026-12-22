@@ -41,12 +41,13 @@ three drafts; its older idnits 2.17.1 reported one non-ASCII warning for MMT,
 with zero errors or flaws.
 
 To regenerate and validate a future revision, update each changed draft's
-document name and explicit date, then run from the repository root with mmark
-2.2.48, xml2rfc, xmllint, idnits, and pytest installed, plus the two Python
-packages that some tests need (`python3 -m pip install raptorq==2.0.2
-cryptography`). Another mmark version rewrites every XML file, so the script
-stops unless `mmark` is 2.2.48. `-rs` lists every skipped test, so a missing
-package cannot pass silently:
+document name and explicit date, and rename it in `SET` and `FRONT` in
+`tests/test_fec_split.py`: a draft named there that is not in the repository
+fails the run. Then run from the repository root with mmark 2.2.48, xml2rfc,
+xmllint, idnits, and pytest installed, plus the two Python packages that the
+tests import (`python3 -m pip install raptorq==2.0.2 cryptography`); the run
+fails without them. Another mmark version rewrites every XML file, so the script
+stops unless `mmark` is 2.2.48. No test is skipped today; `-rs` would list one:
 
 ```sh
 set -eu
