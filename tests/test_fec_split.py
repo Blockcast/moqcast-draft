@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Contracts for the split of draft-ramadan-moq-fec-01 into a core and companion drafts."""
+"""Contracts for the split of draft-ramadan-moq-fec-01 into a core and companion drafts.
+
+Every draft named in SET must be in the repository: setUpClass fails when one is missing.
+"""
 
 from __future__ import annotations
 
@@ -21,14 +24,6 @@ SET = {
     "MOQ-MMT": ("draft-ramadan-moq-mmt-03.md", "MMT"),
     "MOQ-MULTICAST": ("draft-ramadan-moq-multicast-03.md", "MULTICAST"),
 }
-# drafts revised since the batch posted on 2026-11-02; a draft that is still as posted cites their previous revision
-REVISED = {"MOQ-FEC-CORE", "MOQ-FEC-BLOCK", "MOQ-FEC-CATALOG", "MOQ-FEC-MULTICAST", "MOQ-MMT", "MOQ-MULTICAST"}
-AS_POSTED: set[str] = set()
-
-
-def previous(name: str) -> str:
-    stem, rev = name.rsplit("-", 1)
-    return f"{stem}-{int(rev) - 1:02d}"
 FRONT = {
     "CORE": ("draft-ramadan-moq-fec-core-01", "Forward Error Correction for Media over QUIC: Core Mechanism", ["Omar Ramadan", "Marc E. Fiuczynski"]),
     "BLOCK": ("draft-ramadan-moq-fec-block-codes-01", "Block FEC Schemes for Media over QUIC: Reed-Solomon and RaptorQ", ["Omar Ramadan"]),
@@ -172,7 +167,11 @@ def sections(text: str):
 class SplitContracts(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.text = {key: (ROOT / name).read_text(encoding="utf-8") for name, key in SET.values()}
+        cls.drafts = {key: ROOT / name for name, key in SET.values()}
+        missing = sorted(path.name for path in cls.drafts.values() if not path.exists())
+        if missing:  # a draft renamed for its next revision is renamed in SET too, or none of these checks runs on it
+            raise AssertionError(f"SET names draft files that are not there: {missing}")
+        cls.text = {key: path.read_text(encoding="utf-8") for key, path in cls.drafts.items()}
 
     def test_front_matter_matches_the_decided_set(self):
         for key, text in self.text.items():
@@ -229,7 +228,7 @@ class SplitContracts(unittest.TestCase):
                 self.assertEqual(cited - set(blocks), set(), f"{key} cites anchors without a reference block")
                 for anchor, (filename, _) in SET.items():
                     if anchor in blocks:
-                        self.assertIn(blocks[anchor], {filename[:-3]} | ({previous(filename[:-3])} if anchor in REVISED and key in AS_POSTED else set()), f"{key} cites {anchor} at the wrong revision")
+                        self.assertEqual(blocks[anchor], filename[:-3], f"{key} cites {anchor} at the wrong revision")
 
     def test_no_bcp14_keyword_in_informative_text(self):
         for key, text in self.text.items():
@@ -330,8 +329,6 @@ class SplitContracts(unittest.TestCase):
         self.assertIn('The track declares the "object" stream mapping ([@?I-D.ietf-moq-msf] Section 4.1.1)', self.text["CORE"])
         # msf-02 Section 5.1.1: the root `version` is a String, and "draft-02" names that revision
         for key, text in self.text.items():
-            if key in AS_POSTED:
-                continue
             for line, raw in fences(text, "json"):
                 if not raw.lstrip().startswith("{"):
                     continue

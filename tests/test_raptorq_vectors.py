@@ -1,7 +1,7 @@
 """Recompute the RaptorQ test vectors of the block-codes draft with an RFC 6330 implementation.
 
-Optional: skipped when the `raptorq` package (the Python binding of the cberner RaptorQ
-implementation, `pip install raptorq`) is not installed.  Every draft whose appendix is
+Needs the `raptorq` package (the Python binding of the cberner RaptorQ implementation,
+`pip install raptorq`); without it the run fails.  Every draft whose appendix is
 headed "RaptorQ Test Vectors" is checked; each vector is encoded from its source symbols
 and the repair symbols at RS_ID 0.. are compared at ESI = SSB_length + RS_ID, and a vector
 with a `received` set is decoded from exactly that set.
@@ -10,12 +10,9 @@ import json
 import unittest
 from pathlib import Path
 
-from drafttext import fences
+import raptorq
 
-try:
-    import raptorq
-except ImportError:  # pragma: no cover - the package is optional
-    raptorq = None
+from drafttext import fences
 
 ROOT = Path(__file__).resolve().parent.parent
 HEADING = "# RaptorQ Test Vectors"
@@ -43,7 +40,6 @@ def packets_by_esi(packets):
     return out
 
 
-@unittest.skipIf(raptorq is None, "the raptorq package is not installed")
 class RaptorQVectors(unittest.TestCase):
     def test_vectors_are_present(self):
         self.assertTrue(vectors(), "no draft carries a RaptorQ Test Vectors appendix")

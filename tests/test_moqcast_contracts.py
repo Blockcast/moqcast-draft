@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import argparse
 import base64
 import hashlib
 import html
@@ -12,7 +11,6 @@ import json
 import math
 import re
 import struct
-import sys
 import unittest
 from fractions import Fraction
 from pathlib import Path
@@ -20,15 +18,7 @@ from pathlib import Path
 from drafttext import fences
 
 
-def draft_root() -> Path:
-    parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument("--draft-root", type=Path)
-    args, rest = parser.parse_known_args()
-    sys.argv[1:] = rest
-    return args.draft_root or Path(__file__).resolve().parents[1]
-
-
-ROOT = draft_root()
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def catalogs():
@@ -80,7 +70,7 @@ class PublishedExamples(unittest.TestCase):
             self.assertIn("operator provisioning system", text)
 
     def test_multicast_receivers_react_to_ce_marks(self):
-        # Section 5.1 (author ruling 2026-11-01): a flow sent ECN-capable needs a congestion
+        # Section 5.1 (decided 2026-11-01): a flow sent ECN-capable needs a congestion
         # reaction to CE (RFC 3168 s5); in multicast that reaction is the receiver's (RFC 8085 s4.1),
         # departing from the sender feedback of RFC 8085 s3.1.7.
         markdown = (ROOT / "draft-ramadan-moq-multicast-03.md").read_text(encoding="utf-8")
@@ -568,11 +558,8 @@ class PublishedExamples(unittest.TestCase):
         # Every value each appendix prints is recomputed from its printed inputs (seed, S, G, port, streamId and
         # the record fields; ctx from the MoQ catalog inputs where the appendix derives it), and the two
         # recomputed records are equal, so the two documents verify the same bytes.
-        try:
-            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-            from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-        except ImportError:
-            self.skipTest("the cryptography package is not installed (Ed25519)")
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
         def appendix(name: str, heading: str) -> str:
             text = (ROOT / name).read_text(encoding="utf-8")
@@ -658,10 +645,6 @@ class PublishedExamples(unittest.TestCase):
             self.assertEqual(bytes.fromhex(next(block for _, block in fences(text[shown.end() :]))), body + signature, name)
             records.append(body + signature)
         self.assertEqual(records[0], records[1])
-
-    @unittest.skip("the libmmt in-band JSON is not published yet: it waits for the libmmt re-cut")
-    def test_appendix_a_record_equals_published_libmmt_json(self):
-        """Compare the recomputed Appendix A record with the matching case of the published libmmt JSON, pinned by its SHA-256."""
 
     def test_mboned_rate_arithmetic_is_consistent(self):
         text = " ".join((ROOT / "draft-ramadan-mboned-mcast-manifest-02.md").read_text(encoding="utf-8").split())
