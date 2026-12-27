@@ -58,11 +58,17 @@ for md in draft-*.md; do
   xmllint --noout --nonet "$stem.xml"
   xml2rfc --v3 --text --no-dtd "$stem.xml"
   idnits -m submission --no-progress --no-color -o simple "$stem.xml"
+  [ "$(idnits -m submission --offline -f errors -o count "$stem.xml")" = 0 ] ||
+    { echo "idnits found errors in $stem.xml" >&2; exit 1; }
 done
 python3 -m pytest -q -rs tests
 ```
 
-Inspect the idnits output as well as its exit status. Upload the XML through
+idnits 3.1.0 exits with 0 even when it finds errors, so the script counts them
+in a second run and stops if there are any. That run is offline: online, idnits
+reports the error SUBMISSION_TYPE_UNEXPECTED on each of these drafts, because
+their posted revisions have no stream. Read the output of the first run too, for
+the warnings and for what only the online checks find. Upload the XML through
 [Datatracker's submission form](https://datatracker.ietf.org/submit/), wait for
 validation, verify the metadata, and select **Post submission**. Use the author
 email and add `repo https://github.com/Blockcast/moqcast-draft` as a resource.
@@ -78,7 +84,7 @@ submission:
 
 The three document pages and archive XML were verified after authentication; the
 archive XML is byte-identical to the submitted source hashes above. Track future
-revisions through the same Datatracker process and update [the publication issue](https://paperclip.blockcast.net/BLO/issues/BLO-10812).
+revisions through the same Datatracker process and update the publication issue.
 
 ## draft-ramadan-mboned-mcast-manifest-00 (29 October 2026)
 
@@ -235,18 +241,61 @@ State endpoints: <https://datatracker.ietf.org/api/submission/173032/status> to
 ## Before the next revision
 
 The next revisions wait for draft-ietf-moq-transport-24, which had not been
-posted on 21 November 2026. The editor's copy after -23 (#2049, #2055, #2060)
-changes nothing these drafts use. These open pull requests would:
+posted on 22 December 2026. The numbers below are pull requests of
+moq-wg/moq-transport, as they stood on that day.
 
-- moq-transport #2069 and #2076 (stacked) remove LOCATION_FILTER from
-  FILL_PARAMETERS. The current-group join becomes a SUBSCRIBE with Relative
-  Start (0x01), StartGroup 1, and a FILL_PARAMETERS parameter. That join is in
-  mmt Section 6.1 step 3, the fec-core join figure, multicast Section 6 (the
-  join list), multicast Section 6.3 (FILL_PARAMETERS after a resume) and the
-  multicast catalog re-fetch on an unknown `kid`.
-- Any -24 renumbering moves the cited sections. Update `TRANSPORT_23` in
-  `tests/test_fec_split.py` from the posted -24 text, then fix each citation
-  the test flags.
+The editor's copy has taken in 15 pull requests since -23. None of them moves a
+section that these drafts cite. Two need a check or a change here:
+
+- #2069 (merged on 19 December 2026): a subscription has at most one open fill
+  fetch stream, and a REQUEST_UPDATE with FILL_PARAMETERS resets the open one.
+  An update without FILL_PARAMETERS leaves it open, even one that pauses the
+  subscription. Check multicast Section 6.3 (the pause, and the FILL_PARAMETERS
+  after a resume) and multicast Section 7.2.7 (the catalog re-fetch on an
+  unknown `kid`, which resets the fill of a join that is still running).
+- #2067 (merged on 3 December 2026): FIRST_OBJECT and END_OF_GROUP are flags of
+  each object on a subgroup stream, no longer bits of the SUBGROUP_HEADER.
+  Change "the stream's FIRST_OBJECT bit" in fec-core Sections 5.7 and 12.
+
+The other 13 (#2005, #2049, #2055, #2056, #2057, #2060, #2064, #2071, #2078,
+#2079, #2083, #2085, #2088) need no change here.
+
+Of the 27 open pull requests, these would change a parameter or a rule that
+these drafts cite:
+
+- #2076 removes LOCATION_FILTER from FILL_PARAMETERS. The current-group join
+  becomes a SUBSCRIBE with Relative Start (0x01), StartGroup 1, and a
+  FILL_PARAMETERS parameter. That join is in mmt Section 6.1 step 3, fec-core
+  Appendix E.1 (figure and text) and multicast Section 6 (the join list).
+  Multicast Sections 6.3 and 7.2.7 send it in a REQUEST_UPDATE, which would then
+  have to carry the LOCATION_FILTER itself.
+- #2033 describes the same join but still allows LOCATION_FILTER in
+  FILL_PARAMETERS. Without it there, the publisher may send the current group on
+  the subscription instead of a fill fetch stream. The places are the same.
+- #2035 moves the rule on FILL_PARAMETERS in a paused subscription from
+  transport Section 3.4.1 to the PAUSED parameter: multicast Section 6.3.
+- #2090 folds OBJECTID_FILTER into a new parameter, OBJECT_FILTERS: mmt
+  Section 4.3.1 (the FETCH of missing objects).
+- #2068 adds OBJECT_STREAM, a second way to mark the first object of a
+  subgroup: fec-core Sections 5.7 and 12.
+- #2089 ends the Specification Required range of the "MOQ Properties" registry
+  at 0x27FF instead of 0x37FF: fec-core Section 15.1 and
+  `tests/test_fec_split.py`. The value 0x85 stays inside.
+- #1957 and #2030 each replace the DEFAULT_PUBLISHER_PRIORITY Track Property, and
+  a duplicate with another priority no longer makes the track malformed: fec-core
+  Sections 5.7, 8.6 and 11, catalog Section 3.2. No update since 26 October 2026.
+- #2023 makes PRIOR_GROUP_ID_GAP a Subgroup Property on streams: fec-core
+  Sections 6.2 and 7.6, mmt Section 4.4.1. No update since 26 October 2026.
+
+Any -24 renumbering moves the cited sections. Update `TRANSPORT_23` in
+`tests/test_fec_split.py` from the posted -24 text, then fix each citation the
+test flags. The test cannot see every stale citation: a number that moved but is
+still in the table passes when its section has no parameter name. #2068, for
+example, would make 11.3.2 "Subgroup Header", which is "Closing Subgroup
+Streams" now. So compare the title of each cited section with what the draft
+cites it for. Outside the change logs, the test does not read two citations in
+fec-core: "and Section 10.7 lets no relay" (Section 5.6) and "its Section 7.9"
+(Section 12).
 
 Review items left for that revision:
 
@@ -254,3 +303,7 @@ Review items left for that revision:
   namespace SHOULD set PAUSED to 1 and resume only the layers it chooses.
 - fec-core Section 8.6: say that the unit carries the Publisher Priority only
   when the object has an FEC Delivery Info Property.
+- draft-ietf-moq-cmsf-02, posted on 16 December 2026, moved the `cmaf` packaging
+  value from Section 3.5.1 to 3.7.1: mmt Section 13.1. Its Section 3.1 now also
+  allows a CMAF header in a Track Property: fec-core Section 13.2. No test reads
+  the citations of cmsf.

@@ -60,6 +60,7 @@ TRANSPORT_23 = {
     "10.7": "Immutable Properties", "10.8": "Prior Group ID Gap", "11.1.1": "Object Status",
     "11.2": "Datagrams", "11.2.1": "Object Datagram", "11.3.1": "Subgroup Header",
     "11.3.2": "Closing Subgroup Streams", "11.4.1.1": "Flags", "12.4": "Publish Done Codes",
+    "16.8": "Properties",
 }
 MSF_02 = {
     "4.1": "LOC packaging", "4.1.1": "LOC to MOQT Stream mapping", "4.2": "Time-alignment", "4.3": "Packaging for multi-variant track switching",
@@ -70,15 +71,15 @@ MSF_02 = {
     "6.1": "Group numbering", "6.2": "Object Numbering", "6.3": "Multi-Variant Fast Track Switching", "6.3.2": "Calculating Valid Switch Points",
 }
 # the parameter, message or field that a section defines; the drafts name it just before they cite the section
+# (the names for transport come from its titles, so that a renumbering changes one table only)
 NAMED_BEFORE = {
-    "transport": {"9.12": "TRACK_STATUS", "9.19.4": "OBJECT_DELIVERY_TIMEOUT", "9.19.7": "SUBSCRIBER_PRIORITY",
-                  "9.19.9": "LOCATION_FILTER", "9.19.11": "OBJECTID_FILTER", "9.19.15": "FILL_PARAMETERS",
-                  "9.19.17": "LARGEST_OBJECT", "9.19.18": "PAUSED", "9.19.19": "NEW_GROUP_REQUEST"},
+    "transport": {number: title.removesuffix(" Parameter").replace(" ", "_") for number, title in TRANSPORT_23.items()
+                  if title.endswith(" Parameter") or title == "TRACK_STATUS"},
     "msf": {"4.1.1": "stream mapping", "5.1.1": "version", "5.2.2": "namespace", "5.2.4": "packaging", "5.2.8": "isLive", "5.2.13": "altGroup", "5.2.14": "initRef",
             "5.2.15": "depends", "5.2.19": "codec", "5.2.22": "timescale", "5.2.23": "bitrate",
             "5.2.46": "keyframeSpacing"},
 }
-CITED = re.compile(r"\[@[!?]I-D\.ietf-moq-(transport|msf)\],? Sections? (\d+(?:\.\d+)*(?:(?:, (?:and )?| and )\d+(?:\.\d+)*)*)")
+CITED = re.compile(r"\[@[!?]I-D\.ietf-moq-(transport|msf)\],? \(?Sections? (\d+(?:\.\d+)*(?:(?:, (?:and )?| and )\d+(?:\.\d+)*)*)")
 # names that draft-ietf-moq-transport-23 does not have: it renamed the first, replaced the second by PAUSED
 # with the opposite values, and has no message of the third name
 GONE_FROM_TRANSPORT = re.compile(r"\b(KEY_VALUE_FORMATTING_ERROR|FORWARD|UNSUBSCRIBE)\b")
