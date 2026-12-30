@@ -779,8 +779,8 @@ class PublishedExamples(unittest.TestCase):
         self.assertIn("discovery` is omitted and `relay` is a literal", markdown)
 
     def test_iso_catalogs_have_required_fields_and_repair_references(self):
-        required = {"algorithm", "blockProfile", "sourceSymbols", "repairSymbols", "symbolSize", "repairTrack"}
-        seen = 0
+        required = {"scheme", "blockProfile", "sourceSymbols", "repairSymbols", "symbolSize", "repairTrack"}
+        iso_seen = 0
         for path, line, catalog in catalogs():
             tracks = catalog["tracks"]
             names = [track.get("name") for track in tracks]
@@ -793,7 +793,7 @@ class PublishedExamples(unittest.TestCase):
                 if track.get("packaging") != "mmtp":
                     continue
                 where = f"{path.name}:{line}:{track.get('name', '<unnamed>')}"
-                self.assertEqual(track.get("mmtpMode"), "mfu", where)
+                self.assertIn(track.get("mmtpMode"), ("mfu", "mfu-datagram"), where)
                 self.assertIsInstance(track.get("timescale"), int, where)
                 self.assertGreater(track["timescale"], 0, where)
                 ticks = track.get("groupDurationTicks")
@@ -810,29 +810,31 @@ class PublishedExamples(unittest.TestCase):
                     if media[kind].get("packaging") == "mmtp":
                         self.assertIsInstance(media[kind].get("presentationAnchorTicks"), int)
             for track in tracks:
-                fec = track.get("fec")
-                if not isinstance(fec, dict) or fec.get("blockProfile") != "iso-ssbg1-v1":
+                if "fec" not in track:
                     continue
-                seen += 1
-                where = f"{path.name}:{line}:{track.get('name', '<unnamed>')}"
-                self.assertEqual(track.get("packaging"), "mmtp", where)  # rejects cmaf
-                self.assertEqual(track.get("mmtpMode"), "mfu", where)
-                self.assertIsInstance(track.get("timescale"), int, where)
-                self.assertTrue(required <= fec.keys(), where)
-                self.assertIn(fec["algorithm"], ("raptorq", "reed-solomon"), where)
-                self.assertTrue(all(isinstance(fec[k], int) and fec[k] >= 1 for k in ("sourceSymbols", "repairSymbols")), where)
-                self.assertTrue(isinstance(fec["symbolSize"], int) and fec["symbolSize"] > 0, where)
-                if fec["algorithm"] == "raptorq":
-                    self.assertEqual(fec["symbolSize"] % 8, 0, where)  # RFC 6330 Al = 8
-                else:
-                    # GF(2^8) Cauchy code: K + P <= 255 per FEC instance (fec Section 4.4)
-                    self.assertLessEqual(fec["sourceSymbols"] + fec["repairSymbols"], 255, where)
-                repair = [item for item in tracks if item.get("name") == fec["repairTrack"]]
-                self.assertEqual(len(repair), 1, f"missing repair track for {where}")
-                self.assertEqual(repair[0].get("packaging"), "fec-repair", where)
-                if "depends" in repair[0]:
-                    self.assertIn(track.get("name"), repair[0]["depends"], where)
-        self.assertGreater(seen, 0)
+                self.assertIsInstance(track["fec"], list, f"{path.name}:{line}:{track.get('name', '<unnamed>')}")
+                for fec in track["fec"]:
+                    instance = fec.get("instanceId", 0)
+                    where = f"{path.name}:{line}:{track.get('name', '<unnamed>')}:instance {instance}"
+                    self.assertTrue(required <= fec.keys(), where)
+                    if fec["blockProfile"] == "iso-ssbg1-v1":
+                        iso_seen += 1
+                        self.assertEqual(track.get("packaging"), "mmtp", where)  # rejects cmaf
+                    self.assertIn(fec["scheme"], ("raptorq", "reed-solomon"), where)
+                    self.assertTrue(all(isinstance(fec[k], int) and fec[k] >= 1 for k in ("sourceSymbols", "repairSymbols")), where)
+                    self.assertTrue(isinstance(fec["symbolSize"], int) and fec["symbolSize"] > 0, where)
+                    if fec["scheme"] == "raptorq":
+                        self.assertEqual(fec["symbolSize"] % 8, 0, where)  # RFC 6330 Al = 8
+                    else:
+                        # GF(2^8) Cauchy code: K + P <= 255 per FEC instance (block-codes Section 7)
+                        self.assertLessEqual(fec["sourceSymbols"] + fec["repairSymbols"], 255, where)
+                    repair = [item for item in tracks if item.get("name") == fec["repairTrack"]]
+                    self.assertEqual(len(repair), 1, f"missing repair track for {where}")
+                    self.assertEqual(repair[0].get("packaging"), "fec-repair", where)
+                    # both fields are optional on a track that repairTrack names
+                    self.assertEqual(repair[0].get("source", track.get("name")), track.get("name"), where)
+                    self.assertEqual(repair[0].get("instanceId", instance), instance, where)
+        self.assertGreater(iso_seen, 0)
 
     def test_mmt_negative_time_rows_compute_admission_and_unique_groups(self):
         text = (ROOT / "draft-ramadan-moq-mmt-03.md").read_text(encoding="utf-8")
@@ -855,17 +857,18 @@ class PublishedExamples(unittest.TestCase):
         self.assertIn("computed Group number MUST be strictly greater than the Group number", " ".join(text.split()))
 
     def test_packet_budget_arithmetic(self):
-        text = (ROOT / "draft-ramadan-moq-fec-01.md").read_text(encoding="utf-8")
-        budget = self.sec(text, "Parameter consistency:", "The catalog envelope")
-        rows = re.findall(r"ceil\(([\d,]+) / ([\d,]+)\) = ([\d,]+)", budget)
-        self.assertEqual(len(rows), 2)
-        for media, capacity, packets in rows:
-            media, capacity, packets = (int(n.replace(",", "")) for n in (media, capacity, packets))
-            self.assertEqual(packets, (media + capacity - 1) // capacity)
-        totals = re.findall(r"= (\d+) x (\d+) = ([\d,]+)` bytes", budget)
-        self.assertEqual(len(totals), 2)
-        for k, capacity, total in totals:
-            self.assertEqual(int(total.replace(",", "")), int(k) * int(capacity))
+        for name in ("draft-ramadan-moq-fec-catalog-01.md", "draft-ramadan-moq-mmt-03.md"):
+            text = " ".join((ROOT / name).read_text(encoding="utf-8").split())  # hard-wrapped source
+            budget = self.sec(text, "Parameter consistency:", "These calculations are capacity examples")
+            rows = re.findall(r"ceil\(([\d,]+) / ([\d,]+)\) = ([\d,]+)", budget)
+            self.assertEqual(len(rows), 2, name)
+            for media, capacity, packets in rows:
+                media, capacity, packets = (int(n.replace(",", "")) for n in (media, capacity, packets))
+                self.assertEqual(packets, (media + capacity - 1) // capacity, name)
+            totals = re.findall(r"= (\d+) x (\d+) = ([\d,]+)` bytes", budget)
+            self.assertEqual(len(totals), 2, name)
+            for k, capacity, total in totals:
+                self.assertEqual(int(total.replace(",", "")), int(k) * int(capacity), name)
 
     def decode_order_vector(self, text: str):
         vector = next(
@@ -920,8 +923,8 @@ class PublishedExamples(unittest.TestCase):
         self.assertEqual(presentation_min, [0, 0])  # violates the strictly-greater rule
 
     def test_fec_published_json_vectors_compute_blocks_and_short_tail(self):
-        text = (ROOT / "draft-ramadan-moq-fec-01.md").read_text(encoding="utf-8")
-        cases = self.sec(text, "**Conformance cases.**", "# Priority")
+        text = (ROOT / "draft-ramadan-moq-fec-core-01.md").read_text(encoding="utf-8")
+        cases = self.sec(text, "# Block Span Conformance Cases", "# Rebuilding a Block: Worked Example")
         vector = next(json.loads(raw) for _, raw in fences(cases, "json") if '"sourcePacketsPerAccessUnit"' in raw)
         self.assertEqual((vector["fps"], vector["gopFrames"], vector["groupDurationMs"], vector["interleaveDepthMs"]), (30, 30, 1000, 133))
         self.assertEqual(Fraction(vector["gopFrames"] * 1000, vector["fps"]), vector["groupDurationMs"])
@@ -949,7 +952,7 @@ class PublishedExamples(unittest.TestCase):
                 start += length
             self.assertEqual(starts, computed_starts)
             self.assertEqual(ids, list(range(6)))
-        short = re.search(r"short block with `SSB_length = (?P<length>\d+)`, `F = (?P<factor>\d+) x T`,\s+and no padding or skipped `SS_ID`", cases, re.S)
+        short = re.search(r"short block with SSB_length = (?P<length>\d+), which under RaptorQ has the transfer length F = (?P<factor>\d+) x T \([^)]*\), and no padding or skipped SS_ID", cases)
         self.assertIsNotNone(short)
         self.assertEqual({key: int(value) for key, value in short.groupdict().items()}, {"length": 2, "factor": 2})
         self.assertIn("There is no following block.", cases)
