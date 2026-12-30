@@ -105,9 +105,9 @@ def without_change_log(text: str) -> str:
 
 
 def headings(text: str) -> dict[str, tuple[str, str]]:
-    """id -> (number, title) for every heading, numbered the way mmark/xml2rfc do (appendices lettered)."""
+    """id -> (number, title) for every numbered heading, numbered the way mmark/xml2rfc do (appendices lettered)."""
     counters = [0] * 6
-    back = fence = False
+    back = fence = unnumbered = False
     pending = None
     out: dict[str, tuple[str, str]] = {}
     numbers: dict[str, str] = {}
@@ -121,15 +121,13 @@ def headings(text: str) -> dict[str, tuple[str, str]]:
             back, counters = True, [0] * 6
             continue
         ial = re.match(r"^\{#([A-Za-z0-9_.-]+)(?:\s+[^}]*)?\}\s*$", line)
-        if ial:
-            pending = ial.group(1)
-            continue
-        if line.startswith("{numbered="):
-            pending = None
+        if ial or line.startswith("{numbered="):
+            pending = ial.group(1) if ial else None
+            unnumbered = 'numbered="false"' in line
             continue
         m = re.match(r"^(#{1,4}) (.+?)\s*$", line)
-        if not m:
-            pending = None
+        if not m or unnumbered:
+            pending, unnumbered = None, False
             continue
         depth = len(m.group(1))
         counters[depth - 1] += 1
@@ -197,6 +195,12 @@ class SplitContracts(unittest.TestCase):
                 self.assertEqual(len(ids), len(set(ids)), "duplicate heading id")
                 for required in REQUIRED_IDS.get(key, []):
                     self.assertIn(required, ids, f"{key} lacks the heading id {required}")
+
+    def test_an_unnumbered_heading_takes_no_number(self):
+        for attributes in ('{numbered="false"}', '{#thanks numbered="false"}'):
+            with self.subTest(attributes=attributes):
+                text = f"# One\n\n{{backmatter}}\n\n# First\n\n{attributes}\n# Thanks\n\n# Second\n"
+                self.assertEqual(headings(text)["__numbers__"], {"1": "One", "A": "First", "B": "Second"})
 
     def test_cross_document_section_pointers_resolve(self):
         pattern = re.compile(
