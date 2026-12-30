@@ -3,7 +3,8 @@
 Status: in progress, 29 October 2026. Proposed by Marc E. Fiuczynski on 28 October 2026 (mail with
 `fec-core-proposal.zip`: a README with the split table and a first cut of the core draft, drafted from -01 and
 the design notes and not yet read end to end by him). Carried out on the owner's direction. Nothing here is
-posted to the IETF; the posted -01 drafts stay as they are, in the archive and in this repository.
+posted to the IETF; the posted -01 drafts stay as they are, in the archive and in this repository
+(decision 5 records what changed later).
 
 ## The documents
 
@@ -51,7 +52,11 @@ summarised in each draft's Changes appendix.
    every generic rule rather than restating it.
 4. The core keeps Marc's editor's notes and open questions, and his acknowledgements.
 5. The posted -01 files are untouched. The `-02` revisions of the MMT and multicast drafts replace their `-01`
-   files in the repository, as earlier revisions did.
+   files in the repository, as earlier revisions did. On 30 December 2026 `draft-ramadan-moq-fec-01` was removed
+   from the current tree, since the four FEC drafts above replace it: the posted text stays in the IETF archive
+   ([XML](https://www.ietf.org/archive/id/draft-ramadan-moq-fec-01.xml),
+   [TXT](https://www.ietf.org/archive/id/draft-ramadan-moq-fec-01.txt)), and its Markdown source in the git history
+   up to commit [`9c3c566`](https://github.com/Blockcast/moqcast-draft/tree/9c3c56627cc93408cedbdd1024c36a5cfbda7908).
 
 ## Procedure
 
