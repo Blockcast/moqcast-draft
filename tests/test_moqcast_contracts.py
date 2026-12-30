@@ -15,7 +15,7 @@ import unittest
 from fractions import Fraction
 from pathlib import Path
 
-from drafttext import fences
+from drafttext import fences, newest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def catalogs():
     """Yield catalogs; skip only the explicitly published member fragments."""
 
-    for path in sorted(ROOT.glob("draft-ramadan-moq-*.md")):
+    for path in newest(ROOT.glob("draft-ramadan-moq-*.md")):
         for line, raw in fences(path.read_text(encoding="utf-8"), "json"):
             source = raw.strip()
             try:
@@ -231,7 +231,7 @@ class PublishedExamples(unittest.TestCase):
         # and the run rule of FEC multicast Section 6.1.  dep_counter stays ISO's field, with no
         # meaning of its own here, and no anchor rule classes a block.  None of the three comes back,
         # in any draft of the set, with a space or with a hyphen.
-        paths = sorted(ROOT.glob("draft-*.md")) + sorted(ROOT.glob("draft-*.xml"))
+        paths = newest([*ROOT.glob("draft-*.md"), *ROOT.glob("draft-*.xml")])
         self.assertIn(ROOT / "draft-ramadan-moq-multicast-03.md", paths)
         for path in paths:
             raw = path.read_text(encoding="utf-8")

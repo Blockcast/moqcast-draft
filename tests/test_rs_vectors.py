@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Recompute the Reed-Solomon test vectors of draft-ramadan-moq-fec from scratch.
+"""Recompute the Reed-Solomon test vectors of draft-ramadan-moq-fec-block-codes from scratch.
 
-The code is the Cauchy Reed-Solomon code of the draft's Section 4.4:
+The code is the Cauchy Reed-Solomon code of the draft's Section 5.1:
 GF(2^8) mod 0x11D, A[i][j] = 1 / (alpha^(254 - i) + alpha^j), and
 r_j[u] = sum over i of A[i][j] * s_i[u].  No third-party packages.
 """
@@ -19,7 +19,7 @@ VECTORS_HEADING = "# Reed-Solomon Test Vectors"
 
 
 def drafts_with_vectors() -> list[Path]:
-    """Every draft that publishes the Reed-Solomon vectors: -01 and the block-codes companion of the split."""
+    """Every draft that publishes the Reed-Solomon vectors; today that is the block-codes draft."""
     return [p for p in sorted(ROOT.glob("draft-ramadan-moq-*.md")) if VECTORS_HEADING in p.read_text(encoding="utf-8")]
 
 
@@ -218,19 +218,9 @@ class ReedSolomonVectors(unittest.TestCase):
                 for track in tracks:
                     name = track.get("name")
                     fec = track.get("fec")
-                    if isinstance(fec, dict):  # draft-ramadan-moq-fec-01 shape: one instance, "algorithm", "depends"
-                        if fec.get("algorithm") != "reed-solomon":
-                            continue
-                        seen += 1
-                        where = f"{path.name}:{name}"
-                        repairs = [t for t in tracks if t.get("depends") == [name]]
-                        layers = sum(t["repairSymbols"] for t in repairs if t.get("repairLayer", 0) >= 1)
-                        self.assertLessEqual(fec["sourceSymbols"] + fec["repairSymbols"] + layers, 255, where)
-                        for overlay in (t for t in repairs if t.get("scope") == "keyframe"):
-                            self.assertLessEqual(overlay["sourceSymbols"] + overlay["repairSymbols"], 255, where)
-                    elif isinstance(fec, list):  # the split's shape: instances with "scheme", repair tracks by "source" and "instanceId"
+                    if isinstance(fec, list):  # instances with "scheme", repair tracks by "source" and "instanceId"
                         named = {inst.get("repairTrack"): inst.get("instanceId", 0) for inst in fec if isinstance(inst, dict)}
-                        # a keyframe overlay (draft-ramadan-moq-mmt-02 "scope": "keyframe") is an instance of its own
+                        # a keyframe overlay ("scope": "keyframe", draft-ramadan-moq-mmt Section 7.4.1) is an instance of its own
                         # that shares the base instance's scheme, so it is bounded here like every other instance
                         base = next((i for i in fec if isinstance(i, dict) and i.get("instanceId", 0) == 0), {})
                         for inst in fec:

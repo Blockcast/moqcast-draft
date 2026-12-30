@@ -62,7 +62,7 @@ summarised in each draft's Changes appendix.
 
 Each draft builds with the recipe of `docs/ietf-submissions.md` (mmark 2.2.48, xmllint, xml2rfc, idnits in
 submission mode) and the repository tests cover the set: the Reed-Solomon vectors run against every draft that
-publishes them, the catalog sweeps accept the binding's shape, the optional `tests/test_raptorq_vectors.py`, added with the
-block-codes draft, recomputes the RaptorQ vectors when the `raptorq` package is installed, and `tests/test_fec_split.py` checks front
+publishes them, the catalog sweeps accept the binding's shape, `tests/test_raptorq_vectors.py`, added with the
+block-codes draft, recomputes the RaptorQ vectors with the `raptorq` package, and `tests/test_fec_split.py` checks front
 matter, heading ids, cross-document section pointers, reference blocks, informative text, JSON examples and the
 placement of the scheme bounds.
